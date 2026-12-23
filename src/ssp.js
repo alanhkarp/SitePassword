@@ -561,6 +561,7 @@ $.sitename.onblur = async function (e) {
     bg.settings.sitename = $.sitename.value;
     $.sitepw.value = await ask2generate(e);
     changePlaceholder();
+    defaultfocus();
     clearDatalist("sitenames");
     return done(e);
 }
@@ -1150,6 +1151,8 @@ $.forgetbutton.onclick = async function (e) {
         let response = await retrySendMessage({"cmd": "forget", "toforget": list});
         if (logging) console.log("popup forget response", response);
         $.forgetcancelbutton.onclick(); // So it runs in the same turn
+        fill();
+        $.sitepw.value =await ask2generate(e);
         return done(e);
     } catch (error) {
         console.error("Error sending forget message:", error);
