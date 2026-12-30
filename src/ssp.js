@@ -203,21 +203,33 @@ $.root.onmouseleave = function (e) {
     }
     return done(e);
 }
-$.root.onmouseenter = function (e) {
-    $.root.style.opacity = 1; 
-    defaultfocus();
-    clearTimeout(mainPanelTimer);
-    return done(e);
-}
-$.mainpanel.onmouseenter = function (e) {
-    // Let the user type if the mouse reenters the popup
-    if (logging) console.log("popup mainpanel mouseenter", e);
+// Thanks Copilot
+function enableMainFields() {
     $.superpw.disabled = false;
     $.sitename.disabled = false;
     $.username.disabled = false;
     $.superpw.tabIndex = 0;
     $.sitename.tabIndex = 0;
     $.username.tabIndex = 0;
+}
+function disableMainFields() {
+    $.superpw.disabled = true;
+    $.sitename.disabled = true;
+    $.username.disabled = true;
+    $.superpw.tabIndex = -1;
+    $.sitename.tabIndex = -1;
+    $.username.tabIndex = -1;
+}
+$.root.onmouseenter = function (e) {
+    $.root.style.opacity = 1; 
+    clearTimeout(mainPanelTimer);
+    return done(e);
+}
+$.mainpanel.onmouseenter = function (e) {
+    // Let the user type if the mouse reenters the popup
+    if (logging) console.log("popup mainpanel mouseenter", e);
+    enableMainFields();
+    defaultfocus(e);
     return done(e);
 }
 $.mainpanel.onmouseleave = async function (e) {
@@ -233,12 +245,7 @@ $.mainpanel.onmouseleave = async function (e) {
     // In case the user tries to type when the mouse is outside the popup
     let element = e ? (e.pageX ? document.elementFromPoint(e.pageX || 0, e.pageY || 0) : null) : null;
     if (!element) {
-        $.superpw.disabled = true;
-        $.sitename.disabled = true;
-        $.username.disabled = true;
-        $.superpw.tabIndex = -1;
-        $.sitename.tabIndex = -1;
-        $.username.tabIndex = -1;
+        disableMainFields();
     }
     if (warningMsg) {   
         autoclose = false;
@@ -561,15 +568,14 @@ $.sitename.onblur = async function (e) {
     bg.settings.sitename = $.sitename.value;
     $.sitepw.value = await ask2generate(e);
     changePlaceholder();
-    defaultfocus();
     clearDatalist("sitenames");
     return done(e);
 }
 // Fires when the user selects a site name from the datalist
-$.sitename.onchange = function () {
+$.sitename.onchange = async function () {
     if (logging) console.log("popup when sitename selected from datalist", $.sitename.value);
     // Changing focus triggers blur on the sitename field opening the phishing warning if needed
-    if (getPhishingDomain(get("sitename").value)) get("superpw").focus();
+    if (await getPhishingDomain($.sitename.value)) $.superpw.focus();
 }
 $.changesitenameokbutton.onclick = async function (e) {
     msgoff("changesitename");
@@ -892,6 +898,8 @@ $.providesitepw.onclick = async function (e) {
     } else {
         bg.settings.xor = xorStrings($.sitepw.value, $.sitepw.value); // Reset to 0s
         $.sitepw.value = await ask2generate(e);
+        setMeter("sitepw")
+        defaultfocus(e);
         $.defaultsettings.classList.remove("fade-out");
         $.sitepw.readOnly = true;
         $.sitepw.style.backgroundColor = "rgb(136, 204, 255, 20%)";
@@ -1538,11 +1546,13 @@ async function changePlaceholder() {
 // Unfortunately, that lets the user fill in the form without the mouse ever entering 
 // the popup.  Since I can't detect when the popup closes, those changes are lost. 
 // I avoid ths problem by only calling this function when the mouse enters the popup.
-function defaultfocus() {
-    if ($.providesitepw.checked) $.sitepw.focus();
-    if (!$.username.value && !$.username.disabled) $.username.focus();
-    if (!$.sitename.value && !$.sitename.disabled) $.sitename.focus();
-    if (!$.superpw.value && !$.superpw.disabled) $.superpw.focus();
+function defaultfocus(event) {
+    for (const field of [$.superpw, $.sitename, $.username]) {
+        if (!field.value) {
+            field.focus();
+            return;
+        }
+    }
 }
 async function ask2generate(event) {
     let sitepwWasActive = !!(event?.currentTarget === $.sitepw);
