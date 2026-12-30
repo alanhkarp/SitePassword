@@ -744,10 +744,11 @@ $.sitepw.onblur = async function (e) {
     if ($.sitepw.readOnly || !$.sitepw.value) {
         return done(e);
     }
-    bg.settings.pwlength = $.sitepw.value.length;
     bg.settings.providesitepw = true;
-    let provided = await ask2generate(e); // So bg.settings.xor gets set
-    if (logging) console.log("popup sitepw onblur", bg.settings.pwlength, provided);
+    let computed = await ask2generate(e); // So bg.settings.xor gets set
+    let provided = $.sitepw.value;
+    bg.settings.xor = xorStrings(computed, provided);
+    if (logging) console.log("popup sitepw onblur", bg.settings.pwlength, computed);
     return done(e);
 }
 $.sitepw.onkeyup = function (e) {
@@ -896,6 +897,7 @@ $.providesitepw.onclick = async function (e) {
         $.sitepw.placeholder = "Enter your site password";
         await Promise.resolve(); // To match the await of the other branch
     } else {
+        $.sitepw.readOnly = true;
         bg.settings.xor = xorStrings($.sitepw.value, $.sitepw.value); // Reset to 0s
         $.sitepw.value = await ask2generate(e);
         setMeter("sitepw")
@@ -1104,7 +1106,7 @@ $.sameacctbutton.onclick = async function (e) {
             database.common.safeSuffixes[suffix] = sitenameNorm;
     }
     bg.settings = clone(database.sites[sitenameNorm]);
-    bg.settings.pwlength = $.pwlength.value;
+    bg.settings.pwlength = Number($.pwlength.value);
     bg.settings.sitename = $.sitename.value;
     if (testMode) bg.domainname = $.domainname.value;
     database.domains[normalize($.domainname.value)] = normalize(bg.settings.sitename);
@@ -1562,9 +1564,6 @@ async function ask2generate(event) {
         return Promise.resolve(""); // To match the await in the other branch
     } else {
         msgoff("nopw"); // I don't want to hide any other open messages
-        if (sitepwWasActive) {
-            bg.settings.pwlength = $.sitepw.value.length;
-        }
         const computed = await generatePassword(bg);
         if (computed) {
             msgoff("nopw"); // I don't want to hide any other open messages
@@ -1573,12 +1572,15 @@ async function ask2generate(event) {
                 msgon("nopw");
             }
         }
-        if (bg.settings.providesitepw) {
+        if ($.providesitepw.checked) {
             if ($.sitepw.value) {
-                bg.settings.xor = xorStrings(computed, $.sitepw.value);
+                bg.settings.xor = xorStrings($.sitepw.value, computed);
             } else {
                 $.sitepw.value = stringXorArray(computed, bg.settings.xor);
             }
+        } else {
+            bg.settings.xor = xorStrings(computed, computed);
+            $.sitepw.value = computed;
         }
         let provided = stringXorArray(computed, bg.settings.xor);
         if (logging) console.log("popup filling sitepw field", computed, provided, bg.settings.xor);
